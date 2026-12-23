@@ -17,6 +17,17 @@ AGENT = """#!/bin/bash
 printf '%s\\n' "demo-agent"
 """
 
+TOGGLE = """#!/bin/bash
+exit 1
+"""
+
+
+def install_stub(path, contents):
+    stub = Path(path)
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text(contents)
+    stub.chmod(stub.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
 
 def crash(exe, comm=None, pid="1001", uid=None, msg_id=COREDUMP, signal="SIGSEGV"):
     if comm is None:
@@ -33,11 +44,9 @@ def crash(exe, comm=None, pid="1001", uid=None, msg_id=COREDUMP, signal="SIGSEGV
     }
 
 
-def run_watch(events):
-    Path("/usr/local/bin").mkdir(parents=True, exist_ok=True)
-    agent = Path("/usr/local/bin/omarchy-default-agent")
-    agent.write_text(AGENT)
-    agent.chmod(agent.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+def run_watch(events, agent=AGENT, toggle=TOGGLE, extra_env=None):
+    install_stub("/usr/local/bin/omarchy-default-agent", agent)
+    install_stub("/usr/local/bin/omarchy-toggle-enabled", toggle)
 
     work = Path(tempfile.mkdtemp(prefix="crash-watch-"))
     script = work / "omarchy-crash-watch"
@@ -49,6 +58,9 @@ def run_watch(events):
 
     env = os.environ.copy()
     env["PATH"] = "/usr/local/bin:/usr/bin:/bin:" + env.get("PATH", "")
+    env.pop("OMARCHY_CRASH_IGNORE", None)
+    if extra_env:
+        env.update(extra_env)
     result = subprocess.run(
         [str(script), str(events_path)],
         check=False,
@@ -73,8 +85,8 @@ def run_watch(events):
     return lines
 
 
-def expect(events, announced):
-    got = run_watch(events)
+def expect(events, announced, **kwargs):
+    got = run_watch(events, **kwargs)
     if got != announced:
         raise AssertionError(f"expected {announced!r}, got {got!r}")
 
@@ -191,6 +203,35 @@ def main():
     )
 
     expect([], [])
+
+    # No diagnosis agent means the watcher stays quiet.
+    expect(
+        [crash(editor, comm="editor", pid="2206")],
+        [],
+        agent="#!/bin/bash\nexit 0\n",
+    )
+
+    # A mute flag still suppresses that program only.
+    expect(
+        [
+            crash(editor, comm="editor", pid="2207"),
+            crash("/opt/demo/browser", comm="browser", pid="2208"),
+        ],
+        ["/opt/demo/browser"],
+        toggle="""#!/bin/bash
+[[ ${1:-} == crash-ignore/editor ]]
+""",
+    )
+
+    # OMARCHY_CRASH_IGNORE still skips matching program names.
+    expect(
+        [
+            crash(editor, comm="editor", pid="2209"),
+            crash("/opt/demo/browser", comm="browser", pid="2210"),
+        ],
+        ["/opt/demo/browser"],
+        extra_env={"OMARCHY_CRASH_IGNORE": "^editor$"},
+    )
 
 
 if __name__ == "__main__":
