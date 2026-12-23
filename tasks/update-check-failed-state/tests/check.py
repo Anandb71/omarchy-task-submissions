@@ -484,13 +484,25 @@ def test_widget() -> None:
             )
 
 
+def install_verifier_stubs(stub_dir: Path) -> None:
+    """Create grader stubs. Do not use any stubs baked into the agent image."""
+    write_stub(stub_dir, "checkupdates", CHECKUPDATES_STUB)
+    write_stub(stub_dir, "pacman", PACMAN_STUB)
+    write_stub(stub_dir, "omarchy-done", OMARCHY_DONE_STUB)
+    write_stub(stub_dir, "git", GIT_STUB)
+
+    # Shadow image stubs if they are present, so a checker that hardcodes
+    # /usr/local/bin still talks to the verifier-controlled commands.
+    overlay = Path("/usr/local/bin")
+    if overlay.is_dir() and os.access(overlay, os.W_OK):
+        for name in ("checkupdates", "pacman", "omarchy-done", "git"):
+            write_stub(overlay, name, (stub_dir / name).read_text())
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         stub_dir = Path(tmp)
-        write_stub(stub_dir, "checkupdates", CHECKUPDATES_STUB)
-        write_stub(stub_dir, "pacman", PACMAN_STUB)
-        write_stub(stub_dir, "omarchy-done", OMARCHY_DONE_STUB)
-        write_stub(stub_dir, "git", GIT_STUB)
+        install_verifier_stubs(stub_dir)
         test_script(stub_dir)
     test_widget()
 

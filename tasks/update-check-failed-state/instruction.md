@@ -14,3 +14,8 @@ updates, the indicator should still go away.
 Keep the rest of the check working: list available updates when there are
 some, treat a development checkout the same way as today, and still say
 Omarchy is up to date when nothing is pending.
+
+This environment ships stand-ins for `checkupdates`, `pacman`, `omarchy-done`,
+and `git`. The default state reports a pending Omarchy package update. Write
+`fail` to `/app/state/checkupdates` to make the next package check fail, then
+run `/app/bin/omarchy-update-available` again.
