@@ -1,10 +1,8 @@
-Custom launcher menus in Omarchy are JSONC files. After a reload, some labels
-and shell actions no longer match what was written: a comma disappears from
-strings such as `x, ]y`, `a, }b`, `mv f{.bak,}`, or
-`mkdir -p ~/work/{src,docs,}`. The menu still loads, so the change is easy
-to miss until a command or heading is wrong.
+A custom Omarchy launcher menu reloads with headings or commands that no
+longer match the JSONC file. The menu still opens, so the mismatch is easy
+to miss until a heading or command looks wrong. Some entries include commas.
 
-Fix `/app/MenuModel.js` so those menus parse as written.
+Fix `/app/MenuModel.js` so a reload shows the menu as written.
 
 Keep the rest of the menu parser working:
 - Full-line `//` comments are ignored, including comments that contain
